@@ -2,7 +2,6 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Menu, Sparkles, X, Zap } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { useApp } from '../../context/AppContext'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 import { MagneticButton } from '../animations/MagneticButton'
 
@@ -14,7 +13,6 @@ const NAV_LINKS = [
 ] as const
 
 export function Navbar() {
-  const { settings } = useApp()
   const [open, setOpen]               = useState(false)
   const [scrolled, setScrolled]       = useState(false)
   const [activeSection, setActiveSection] = useState<string | null>(null)

@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AppLayout } from './components/layout/AppLayout'
 import { AppProvider } from './context/AppContext'
 import { AchievementsPage } from './pages/AchievementsPage'
@@ -23,7 +23,7 @@ import { TypographyPage } from './pages/TypographyPage'
 export default function App() {
   return (
     <AppProvider>
-      <BrowserRouter>
+      <HashRouter>
         <Routes>
           <Route element={<AppLayout />}>
             <Route path="/"                   element={<HomePage />} />
@@ -50,7 +50,7 @@ export default function App() {
             <Route path="*"                   element={<Navigate to="/" replace />} />
           </Route>
         </Routes>
-      </BrowserRouter>
+      </HashRouter>
     </AppProvider>
   )
 }

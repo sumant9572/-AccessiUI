@@ -97,6 +97,10 @@ export function InteractiveCanvas() {
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
+    // Cast to non-null so nested functions can access without TS complaints
+    const cv = canvas as HTMLCanvasElement
+    const cx = ctx as CanvasRenderingContext2D
+
     // ── State (mutable refs, never triggers re-render) ──
     let w = window.innerWidth
     let h = window.innerHeight
@@ -113,11 +117,11 @@ export function InteractiveCanvas() {
       h = window.innerHeight
       // Use device pixel ratio for crisp rendering on retina screens
       const dpr = Math.min(window.devicePixelRatio ?? 1, 2)
-      canvas.width = w * dpr
-      canvas.height = h * dpr
-      canvas.style.width = `${w}px`
-      canvas.style.height = `${h}px`
-      ctx.scale(dpr, dpr)
+      cv.width = w * dpr
+      cv.height = h * dpr
+      cv.style.width = `${w}px`
+      cv.style.height = `${h}px`
+      cx.scale(dpr, dpr)
       // Re-scatter particles on resize so they don't cluster
       particles = Array.from({ length: PARTICLE_COUNT }, () => makeParticle(w, h))
     }
@@ -151,7 +155,7 @@ export function InteractiveCanvas() {
     }
 
     const onScroll = () => { scrollY = window.scrollY }
-    const onResize = () => { ctx.resetTransform(); resize() }
+    const onResize = () => { cx.resetTransform(); resize() }
 
     window.addEventListener('pointermove', onPointerMove, { passive: true })
     window.addEventListener('click', onClick)
@@ -163,12 +167,11 @@ export function InteractiveCanvas() {
       const angle = scrollY * SCROLL_ROTATE_FACTOR
       const scale = 1 + scrollY * SCROLL_ZOOM_FACTOR
 
-      ctx.save()
-      // Pivot at centre of viewport
-      ctx.translate(w / 2, h / 2)
-      ctx.rotate((angle * Math.PI) / 180)
-      ctx.scale(scale, scale)
-      ctx.translate(-w / 2, -h / 2)
+      cx.save()
+      cx.translate(w / 2, h / 2)
+      cx.rotate((angle * Math.PI) / 180)
+      cx.scale(scale, scale)
+      cx.translate(-w / 2, -h / 2)
 
       const spacing = 52
       const cols = Math.ceil(w / spacing) + 4
@@ -176,37 +179,36 @@ export function InteractiveCanvas() {
       const offX = (w % spacing) / 2
       const offY = (h % spacing) / 2
 
-      ctx.strokeStyle = 'rgba(255,255,255,0.055)'
-      ctx.lineWidth = 0.5
+      cx.strokeStyle = 'rgba(255,255,255,0.055)'
+      cx.lineWidth = 0.5
 
       for (let c = -2; c <= cols; c++) {
         const x = offX + c * spacing
-        ctx.beginPath()
-        ctx.moveTo(x, -spacing * 2)
-        ctx.lineTo(x, h + spacing * 2)
-        ctx.stroke()
+        cx.beginPath()
+        cx.moveTo(x, -spacing * 2)
+        cx.lineTo(x, h + spacing * 2)
+        cx.stroke()
       }
       for (let r = -2; r <= rows; r++) {
         const y = offY + r * spacing
-        ctx.beginPath()
-        ctx.moveTo(-spacing * 2, y)
-        ctx.lineTo(w + spacing * 2, y)
-        ctx.stroke()
+        cx.beginPath()
+        cx.moveTo(-spacing * 2, y)
+        cx.lineTo(w + spacing * 2, y)
+        cx.stroke()
       }
 
-      // Grid intersection dots
-      ctx.fillStyle = 'rgba(255,255,255,0.09)'
+      cx.fillStyle = 'rgba(255,255,255,0.09)'
       for (let c = -2; c <= cols; c++) {
         for (let r = -2; r <= rows; r++) {
           const x = offX + c * spacing
           const y = offY + r * spacing
-          ctx.beginPath()
-          ctx.arc(x, y, 1, 0, Math.PI * 2)
-          ctx.fill()
+          cx.beginPath()
+          cx.arc(x, y, 1, 0, Math.PI * 2)
+          cx.fill()
         }
       }
 
-      ctx.restore()
+      cx.restore()
     }
 
     // ── Draw connection lines ────────────────────────────
@@ -218,12 +220,12 @@ export function InteractiveCanvas() {
           const dist = Math.sqrt(dx * dx + dy * dy)
           if (dist < CONNECTION_DIST) {
             const opacity = (1 - dist / CONNECTION_DIST) * 0.18
-            ctx.strokeStyle = `rgba(167,139,250,${opacity})`
-            ctx.lineWidth = 0.6
-            ctx.beginPath()
-            ctx.moveTo(particles[i].x, particles[i].y)
-            ctx.lineTo(particles[j].x, particles[j].y)
-            ctx.stroke()
+            cx.strokeStyle = `rgba(167,139,250,${opacity})`
+            cx.lineWidth = 0.6
+            cx.beginPath()
+            cx.moveTo(particles[i].x, particles[i].y)
+            cx.lineTo(particles[j].x, particles[j].y)
+            cx.stroke()
           }
         }
       }
@@ -237,45 +239,37 @@ export function InteractiveCanvas() {
         const distSq = dx * dx + dy * dy
         const dist = Math.sqrt(distSq)
 
-        // Repulsion: push particle away from cursor
         if (dist < REPULSION_RADIUS && dist > 0) {
           const force = (REPULSION_RADIUS - dist) / REPULSION_RADIUS
           p.vx += (dx / dist) * force * REPULSION_STRENGTH
           p.vy += (dy / dist) * force * REPULSION_STRENGTH
         }
 
-        // Spring return to origin
         p.vx += (p.originX - p.x) * RETURN_SPRING
         p.vy += (p.originY - p.y) * RETURN_SPRING
-
-        // Friction
         p.vx *= FRICTION
         p.vy *= FRICTION
-
-        // Integrate
         p.x += p.vx
         p.y += p.vy
 
-        // Draw core dot
         const glowAlpha = Math.min(p.alpha + Math.abs(p.vx + p.vy) * 0.04, 0.95)
-        ctx.beginPath()
-        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2)
-        ctx.fillStyle = `${p.color}${glowAlpha})`
-        ctx.fill()
+        cx.beginPath()
+        cx.arc(p.x, p.y, p.radius, 0, Math.PI * 2)
+        cx.fillStyle = `${p.color}${glowAlpha})`
+        cx.fill()
 
-        // Glow halo when displaced — drawn as a separate path
         const displacement = Math.sqrt(
           (p.x - p.originX) ** 2 + (p.y - p.originY) ** 2,
         )
         if (displacement > 4) {
           const glowRadius = p.radius + displacement * 0.18
-          const grad = ctx.createRadialGradient(p.x, p.y, p.radius * 0.5, p.x, p.y, glowRadius)
+          const grad = cx.createRadialGradient(p.x, p.y, p.radius * 0.5, p.x, p.y, glowRadius)
           grad.addColorStop(0, `${p.color}${glowAlpha * 0.9})`)
           grad.addColorStop(1, `${p.color}0)`)
-          ctx.beginPath()
-          ctx.arc(p.x, p.y, glowRadius, 0, Math.PI * 2)
-          ctx.fillStyle = grad
-          ctx.fill()
+          cx.beginPath()
+          cx.arc(p.x, p.y, glowRadius, 0, Math.PI * 2)
+          cx.fillStyle = grad
+          cx.fill()
         }
       }
     }
@@ -290,45 +284,42 @@ export function InteractiveCanvas() {
           ripples.splice(i, 1)
           continue
         }
-        ctx.beginPath()
-        ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2)
-        ctx.strokeStyle = `${r.color}${r.alpha})`
-        ctx.lineWidth = 1.2
-        ctx.stroke()
+        cx.beginPath()
+        cx.arc(r.x, r.y, r.radius, 0, Math.PI * 2)
+        cx.strokeStyle = `${r.color}${r.alpha})`
+        cx.lineWidth = 1.2
+        cx.stroke()
 
-        // Inner ring (tighter, brighter)
         if (r.radius > 10) {
-          ctx.beginPath()
-          ctx.arc(r.x, r.y, r.radius * 0.55, 0, Math.PI * 2)
-          ctx.strokeStyle = `${r.color}${r.alpha * 0.5})`
-          ctx.lineWidth = 0.6
-          ctx.stroke()
+          cx.beginPath()
+          cx.arc(r.x, r.y, r.radius * 0.55, 0, Math.PI * 2)
+          cx.strokeStyle = `${r.color}${r.alpha * 0.5})`
+          cx.lineWidth = 0.6
+          cx.stroke()
         }
       }
     }
 
     // ── Draw cursor aura ─────────────────────────────────
     function drawCursorAura() {
-      const grad = ctx.createRadialGradient(mouseX, mouseY, 0, mouseX, mouseY, REPULSION_RADIUS)
+      const grad = cx.createRadialGradient(mouseX, mouseY, 0, mouseX, mouseY, REPULSION_RADIUS)
       grad.addColorStop(0, 'rgba(124,92,255,0.07)')
       grad.addColorStop(0.5, 'rgba(34,211,238,0.03)')
       grad.addColorStop(1, 'rgba(0,0,0,0)')
-      ctx.fillStyle = grad
-      ctx.beginPath()
-      ctx.arc(mouseX, mouseY, REPULSION_RADIUS, 0, Math.PI * 2)
-      ctx.fill()
+      cx.fillStyle = grad
+      cx.beginPath()
+      cx.arc(mouseX, mouseY, REPULSION_RADIUS, 0, Math.PI * 2)
+      cx.fill()
     }
 
     // ── Main loop ────────────────────────────────────────
     function frame() {
-      ctx.clearRect(0, 0, w, h)
-
+      cx.clearRect(0, 0, w, h)
       drawGrid()
       drawCursorAura()
       drawConnections()
       updateParticles()
       updateRipples()
-
       rafId = requestAnimationFrame(frame)
     }
 
